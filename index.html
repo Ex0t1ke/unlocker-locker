@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TUMBLER — Lockpicking Timing Game</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    /* ============== RESET & BASE ============== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #07070f;
+      color: #d0d0f0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    :root {
+      --bg-dark: #07070f;
+      --bg-surface: #0e0e1f;
+      --bg-card: #14142a;
+      --gold: #ffd700;
+      --gold-dim: #b8960c;
+      --gold-glow: rgba(255, 215, 0, 0.3);
+      --cyan: #00f0ff;
+      --cyan-glow: rgba(0, 240, 255, 0.3);
+      --magenta: #ff0080;
+      --red: #ff2244;
+      --red-glow: rgba(255, 34, 68, 0.4);
+      --green: #22ff66;
+      --text: #d0d0f0;
+      --text-dim: #606080;
+      --border: #2a2a4a;
+      --radius: 10px;
+    }
+
+    #app {
+      width: 1280px;
+      height: 720px;
+      position: relative;
+      overflow: hidden;
+      background: var(--bg-dark);
+      border-radius: 12px;
+      box-shadow: 0 0 80px rgba(0, 240, 255, 0.05);
+    }
+
+    /* ============== SCREENS ============== */
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: none;
+      z-index: 1;
+    }
+    .screen.active { display: flex; }
+
+    /* ============== SCROLLBAR ============== */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: var(--bg-surface); }
+    ::-webkit-scrollbar-thumb { background: var(--text-dim); border-radius: 2px; }
+
+    /* ============== BUTTONS ============== */
+    .btn {
+      border: none;
+      cursor: pointer;
+      font-family: 'Orbitron', monospace;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      transition: transform 0.08s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+      position: relative;
+      outline: none;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--gold), #ff8c00);
+      color: #080808;
+      padding: 18px 56px;
+      font-size: 22px;
+      border-radius: var(--radius);
+      box-shadow: 0 0 30px var(--gold-glow);
+    }
+    .btn-primary:hover { box-shadow: 0 0 50px var(--gold-glow); transform: scale(1.04); }
+
+    .btn-secondary {
+      background: linear-gradient(135deg, var(--cyan), #0066ff);
+      color: #080808;
+      padding: 12px 28px;
+      font-size: 14px;
+      border-radius: var(--radius);
+      box-shadow: 0 0 15px var(--cyan-glow);
+    }
+    .btn-secondary:hover { box-shadow: 0 0 30px var(--cyan-glow); transform: scale(1.04); }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 12px 28px;
+      font-size: 14px;
+      border-radius: var(--radius);
+    }
+    .btn-ghost:hover { background: rgba(255,255,255,0.05); border-color: var(--text-dim); }
+
+    .btn-danger {
+      background: linear-gradient(135deg, var(--magenta), #aa0055);
+      color: #fff;
+      padding: 12px 28px;
+      font-size: 14px;
+      border-radius: var(--radius);
+    }
+
+    .btn-small {
+      padding: 8px 18px;
+      font-size: 11px;
+      letter-spacing: 1px;
+    }
+
+    /* ============== MENU SCREEN ============== */
+    #menu-screen {
+      flex-direction: column;
+      background: radial-gradient(ellipse at 50% 30%, #0e0e25, var(--bg-dark) 70%);
+      padding: 30px 50px;
+      overflow-y: auto;
+    }
+
+    .menu-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 40px;
+      flex: 1;
+    }
+
+    .menu-left { flex: 1; display: flex; flex-direction: column; gap: 20px; }
+
+    .game-title {
+      font-family: 'Orbitron', monospace;
+      font-size: 52px;
+      font-weight: 900;
+      background: linear-gradient(135deg, var(--gold), #ff8c00);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-shadow: none;
+      line-height: 1;
+      letter-spacing: 4px;
+      margin-top: 10px;
+    }
+    .game-subtitle {
+      font-size: 14px;
+      color: var(--text-dim);
+      letter-spacing: 6px;
+      text-transform: uppercase;
+      margin-top: -10px;
+    }
+
+    .info-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 22px;
+      max-width: 460px;
+    }
+    .info-panel h3 {
+      font-family: 'Orbitron', monospace;
+      font-size: 13px;
+      color: var(--gold);
+      letter-spacing: 3px;
+      margin-bottom: 12px;
+    }
+    .info-panel p, .info-panel li {
+      font-size: 13px;
+      line-height: 1.7;
+      color: var(--text);
+    }
+    .info-panel ul { list-style: none; padding: 0; }
+    .info-panel ul li::before { content: '▸ '; color: var(--cyan); }
+    .key-hint {
+      display: inline-block;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--text);
+    }
+
+    .scoring-panel {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .scoring-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 12px;
+    }
+    .scoring-item .value { font-family: 'Orbitron', monospace; font-size: 18px; font-weight: 700; color: var(--gold); display: block; }
+    .scoring-item .label { color: var(--text-dim); font-size: 10px; text-transform: uppercase; letter-spacing: 1px; }
+
+    /* Leaderboard in menu */
+    .menu-right {
+      width: 340px;
+      min-width: 280px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      max-height: 520px;
+    }
+    .lb-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .lb-header h3 {
+      font-family: 'Orbitron', monospace;
+      font-size: 13px;
+      letter-spacing: 2px;
+      color: var(--gold);
+    }
+    .lb-tabs { display: flex; gap: 4px; }
+    .lb-tab {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      padding: 4px 12px;
+      font-size: 11px;
+      font-family: 'Orbitron', monospace;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .lb-tab.active { background: var(--gold); color: #080808; border-color: var(--gold); }
+    .lb-tab:hover:not(.active) { border-color: var(--text-dim); color: var(--text); }
+
+    .lb-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 0;
+    }
+    .lb-entry {
+      display: flex;
+      align-items: center;
+      padding: 6px 18px;
+      gap: 12px;
+      font-size: 13px;
+      transition: background 0.1s;
+    }
+    .lb-entry:hover { background: rgba(255,255,255,0.03); }
+    .lb-entry .rank {
+      width: 28px;
+      font-family: 'Orbitron', monospace;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text-dim);
+      text-align: center;
+    }
+    .lb-entry.top-1 .rank { color: var(--gold); }
+    .lb-entry.top-2 .rank { color: #c0c0c0; }
+    .lb-entry.top-3 .rank { color: #cd7f32; }
+    .lb-entry .name {
+      flex: 1;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .lb-entry .score {
+      font-family: 'Orbitron', monospace;
+      font-weight: 700;
+      color: var(--gold);
+      font-size: 14px;
+    }
+    .lb-entry.current-player { background: rgba(255, 215, 0, 0.06); border-left: 2px solid var(--gold); }
+    .lb-empty {
+      text-align: center;
+      padding: 30px;
+      color: var(--text-dim);
+      font-size: 13px;
+    }
+
+    .lb-footer {
+      padding: 10px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 6px;
+    }
+
+    /* Rewards section */
+    .rewards-section {
+      margin-top: auto;
+    }
+    .rewards-section h3 {
+      font-family: 'Orbitron', monospace;
+      font-size: 12px;
+      color: var(--text-dim);
+      letter-spacing: 2px;
+      margin-bottom: 8px;
+    }
+    .rewards-track {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .reward-node {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      position: relative;
+      flex: 1;
+    }
+    .reward-node .node-circle {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      background: var(--bg-surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      transition: all 0.3s;
+      position: relative;
+    }
+    .reward-node.unlocked .node-circle {
+      border-color: var(--gold);
+      background: rgba(255, 215, 0, 0.12);
+      box-shadow: 0 0 15px var(--gold-glow);
+    }
+    .reward-node .node-label {
+      font-size: 9px;
+      color: var(--text-dim);
+      text-align: center;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .reward-node.unlocked .node-label { color: var(--gold); }
+    .reward-bar {
+      flex: 1;
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+      margin: 0 2px;
+    }
+    .reward-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--gold), #ff8c00);
+      border-radius: 2px;
+      transition: width 0.5s ease;
+      width: 0%;
+    }
+
+    /* Play button container */
+    .menu-footer {
+      padding: 20px 0 10px;
+      display: flex;
+      justify-content: center;
+    }
+
+    /* ============== GAME SCREEN ============== */
+    #game-screen {
+      flex-direction: column;
+      background: var(--bg-dark);
+    }
+    #game-canvas-wrap {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #phaser-container {
+      width: 100%;
+      height: 100%;
+    }
+    #phaser-container canvas {
+      display: block;
+    }
+
+    /* Game HUD overlay */
+    #game-hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 16px 30px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    #game-hud > * { pointer-events: auto; }
+
+    .hud-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 100px;
+    }
+    .hud-label {
+      font-size: 10px;
+      font-family: 'Orbitron', monospace;
+      letter-spacing: 2px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+    .hud-value {
+      font-family: 'Orbitron', monospace;
+      font-weight: 700;
+      font-size: 28px;
+      color: var(--text);
+    }
+    .hud-value.timer { color: var(--cyan); }
+    .hud-value.timer.warning { color: var(--red); animation: pulse-warning 0.5s ease-in-out infinite alternate; }
+    .hud-value.score { color: var(--gold); }
+    .hud-value.combo { color: var(--magenta); }
+
+    @keyframes pulse-warning {
+      from { opacity: 1; transform: scale(1); }
+      to   { opacity: 0.6; transform: scale(1.1); }
+    }
+
+    /* HUD bonus time popup */
+    #time-bonus {
+      position: absolute;
+      top: 60px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: 'Orbitron', monospace;
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--cyan);
+      text-shadow: 0 0 30px var(--cyan-glow);
+      opacity: 0;
+      transition: none;
+      pointer-events: none;
+      z-index: 11;
+    }
+    #time-bonus.show {
+      animation: float-up 1s ease-out forwards;
+    }
+    @keyframes float-up {
+      0%   { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateX(-50%) translateY(-60px) scale(1.3); }
+    }
+
+    /* Game control hint */
+    #game-controls {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 20px;
+      font-size: 11px;
+      color: var(--text-dim);
+      font-family: 'JetBrains Mono', monospace;
+      z-index: 10;
+      pointer-events: none;
+    }
+    #game-controls span { display: flex; align-items: center; gap: 6px; }
+
+    /* ============== RESULT SCREEN ============== */
+    #result-screen {
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(ellipse at center, #0e0e25, var(--bg-dark) 70%);
+      gap: 20px;
+      padding: 40px;
+    }
+
+    .result-title {
+      font-family: 'Orbitron', monospace;
+      font-size: 16px;
+      letter-spacing: 6px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+    .result-score {
+      font-family: 'Orbitron', monospace;
+      font-size: 72px;
+      font-weight: 900;
+      background: linear-gradient(135deg, var(--gold), #ff8c00);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+    }
+    .result-score .label {
+      font-size: 14px;
+      display: block;
+      text-align: center;
+      -webkit-text-fill-color: var(--text-dim);
+      color: var(--text-dim);
+      letter-spacing: 3px;
+    }
+
+    .result-stats {
+      display: flex;
+      gap: 30px;
+    }
+    .result-stat {
+      text-align: center;
+    }
+    .result-stat .stat-value {
+      font-family: 'Orbitron', monospace;
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .result-stat .stat-label {
+      font-size: 10px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-top: 2px;
+    }
+
+    .result-rewards {
+      display: flex;
+      gap: 12px;
+      margin: 8px 0;
+    }
+    .result-reward {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      transition: all 0.3s;
+      background: var(--bg-surface);
+    }
+    .result-reward.unlocked {
+      border-color: var(--gold);
+      background: rgba(255, 215, 0, 0.15);
+      box-shadow: 0 0 20px var(--gold-glow);
+    }
+
+    .result-actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .result-new-highscore {
+      font-family: 'Orbitron', monospace;
+      font-size: 14px;
+      color: var(--gold);
+      letter-spacing: 3px;
+      animation: pulse-warning 0.8s ease-in-out infinite alternate;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .result-new-highscore.show { opacity: 1; }
+
+    /* ============== MODALS ============== */
+    .modal-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+    }
+    .modal-overlay.active { display: flex; }
+
+    .modal {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 30px 36px;
+      min-width: 360px;
+      max-width: 480px;
+      box-shadow: 0 0 60px rgba(0,0,0,0.5);
+    }
+    .modal-title {
+      font-family: 'Orbitron', monospace;
+      font-size: 18px;
+      color: var(--text);
+      margin-bottom: 16px;
+      text-align: center;
+      letter-spacing: 2px;
+    }
+
+    .modal-input {
+      width: 100%;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 16px;
+      font-size: 16px;
+      color: var(--text);
+      font-family: 'Orbitron', monospace;
+      outline: none;
+      transition: border-color 0.2s;
+      text-align: center;
+      letter-spacing: 2px;
+    }
+    .modal-input:focus { border-color: var(--gold); box-shadow: 0 0 20px var(--gold-glow); }
+    .modal-input::placeholder { color: var(--text-dim); font-size: 12px; letter-spacing: 1px; }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin-top: 18px;
+    }
+
+    .modal-error {
+      font-size: 12px;
+      color: var(--red);
+      text-align: center;
+      margin-top: 8px;
+      min-height: 18px;
+    }
+
+    .room-code-display {
+      font-family: 'Orbitron', monospace;
+      font-size: 36px;
+      font-weight: 700;
+      color: var(--cyan);
+      text-align: center;
+      letter-spacing: 8px;
+      padding: 20px;
+      background: var(--bg-surface);
+      border-radius: 8px;
+      border: 1px solid var(--cyan);
+      margin: 10px 0;
+      text-shadow: 0 0 20px var(--cyan-glow);
+    }
+
+    .room-player-list {
+      max-height: 150px;
+      overflow-y: auto;
+      margin: 10px 0;
+    }
+    .room-player-entry {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 12px;
+      font-size: 13px;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+
+    /* ============== STATUS INDICATOR ============== */
+    #connection-status {
+      position: absolute;
+      bottom: 6px;
+      right: 12px;
+      font-size: 10px;
+      color: var(--text-dim);
+      font-family: 'JetBrains Mono', monospace;
+      z-index: 5;
+      pointer-events: none;
+    }
+    #connection-status.online { color: var(--green); }
+    #connection-status.offline { color: var(--red); }
+
+    /* ============== ANIMATIONS ============== */
+    @keyframes fade-in {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in { animation: fade-in 0.4s ease-out; }
+
+    /* ============== RESPONSIVE ============== */
+    @media (max-width: 1300px) {
+      #app { width: 100vw; height: 100vh; border-radius: 0; }
+    }
+    @media (max-width: 900px) {
+      .menu-header { flex-direction: column; }
+      .menu-right { width: 100%; max-height: 300px; }
+      .game-title { font-size: 36px; }
+      #game-hud { padding: 10px 16px; }
+      .hud-value { font-size: 22px; }
+      .hud-item { min-width: 70px; }
+      .result-score { font-size: 48px; }
+    }
+  </style>
+  <script type="module" crossorigin src="./assets/index-Qrzzf3TE.js"></script>
+</head>
+<body>
+  <div id="app">
+
+    <!-- ============ MENU SCREEN ============ -->
+    <div id="menu-screen" class="screen active">
+      <div class="menu-header">
+        <div class="menu-left">
+          <div>
+            <div class="game-title">TUMBLER</div>
+            <div class="game-subtitle">A Lockpicking Timing Game</div>
+          </div>
+
+          <div class="info-panel">
+            <h3>⚙ HOW TO PLAY</h3>
+            <ul>
+              <li>Press <span class="key-hint">SPACE</span> or <span class="key-hint">LMB</span> when the needle is in the <strong style="color:var(--gold);">gold zone</strong> — <strong>+1000 pts</strong></li>
+              <li>Hit the <strong style="color:var(--cyan);">blue zone</strong> — <strong>+1000 pts + bonus time</strong></li>
+              <li>Hold <span class="key-hint">SHIFT</span> or <span class="key-hint">RMB</span> to speed up the needle (risky!)</li>
+              <li>Miss = lock block for 0.8s &amp; combo reset</li>
+              <li>Chain hits for a <strong>combo multiplier</strong> (×1.1 / ×1.25 / ×1.5)</li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 style="font-family:'Orbitron',monospace;font-size:11px;color:var(--text-dim);letter-spacing:2px;margin-bottom:6px;">SCORING</h3>
+            <div class="scoring-panel">
+              <div class="scoring-item"><span class="value">+1000</span><span class="label">Hit</span></div>
+              <div class="scoring-item"><span class="value">×1.5</span><span class="label">Max Combo</span></div>
+              <div class="scoring-item"><span class="value">+2s</span><span class="label">Bonus Zone</span></div>
+              <div class="scoring-item"><span class="value">30s</span><span class="label">Time Limit</span></div>
+            </div>
+          </div>
+
+          <div class="rewards-section">
+            <h3>🏆 REWARDS</h3>
+            <div class="rewards-track" id="rewards-track">
+              <div class="reward-node"><div class="node-circle">⚡</div><div class="node-label">6k</div></div>
+              <div class="reward-bar"><div class="reward-bar-fill" id="reward-bar-fill"></div></div>
+              <div class="reward-node"><div class="node-circle">🔥</div><div class="node-label">12k</div></div>
+              <div class="reward-bar"><div class="reward-bar-fill" id="reward-bar-fill2"></div></div>
+              <div class="reward-node"><div class="node-circle">💎</div><div class="node-label">18k</div></div>
+              <div class="reward-bar"><div class="reward-bar-fill" id="reward-bar-fill3"></div></div>
+              <div class="reward-node"><div class="node-circle">👑</div><div class="node-label">24k</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="menu-right">
+          <div class="lb-header">
+            <h3>🏆 LEADERBOARD</h3>
+            <div class="lb-tabs">
+              <button class="lb-tab active" data-lb="global">Global</button>
+              <button class="lb-tab" data-lb="room">Room</button>
+            </div>
+          </div>
+          <div class="lb-list" id="lb-list">
+            <div class="lb-empty">Loading...</div>
+          </div>
+          <div class="lb-footer">
+            <button class="btn btn-ghost btn-small" id="btn-create-room">Create Room</button>
+            <button class="btn btn-ghost btn-small" id="btn-join-room">Join Room</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="menu-footer">
+        <button class="btn btn-primary" id="btn-play">▶ PLAY</button>
+      </div>
+    </div>
+
+    <!-- ============ GAME SCREEN ============ -->
+    <div id="game-screen" class="screen">
+      <div id="game-canvas-wrap">
+        <div id="phaser-container"></div>
+        <div id="game-hud">
+          <div class="hud-item">
+            <span class="hud-label">Time</span>
+            <span class="hud-value timer" id="hud-timer">30</span>
+          </div>
+          <div class="hud-item">
+            <span class="hud-label">Score</span>
+            <span class="hud-value score" id="hud-score">0</span>
+          </div>
+          <div class="hud-item">
+            <span class="hud-label">Combo</span>
+            <span class="hud-value combo" id="hud-combo">×1</span>
+          </div>
+        </div>
+        <div id="time-bonus">+2s</div>
+        <div id="game-controls">
+          <span><span class="key-hint">SPACE</span> / <span class="key-hint">LMB</span> — Pick</span>
+          <span><span class="key-hint">SHIFT</span> / <span class="key-hint">RMB</span> — Speed</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ RESULT SCREEN ============ -->
+    <div id="result-screen" class="screen">
+      <div class="result-title">Run Complete</div>
+      <div class="result-score">
+        <span class="label">FINAL SCORE</span>
+        <span id="result-score">0</span>
+      </div>
+      <div class="result-new-highscore" id="result-highscore">★ NEW HIGH SCORE ★</div>
+      <div class="result-stats">
+        <div class="result-stat"><div class="stat-value" id="result-hits">0</div><div class="stat-label">Hits</div></div>
+        <div class="result-stat"><div class="stat-value" id="result-misses">0</div><div class="stat-label">Misses</div></div>
+        <div class="result-stat"><div class="stat-value" id="result-accuracy">0%</div><div class="stat-label">Accuracy</div></div>
+        <div class="result-stat"><div class="stat-value" id="result-combo">×1</div><div class="stat-label">Max Combo</div></div>
+      </div>
+      <div class="result-rewards" id="result-rewards">
+        <div class="result-reward" data-reward="0">⚡</div>
+        <div class="result-reward" data-reward="1">🔥</div>
+        <div class="result-reward" data-reward="2">💎</div>
+        <div class="result-reward" data-reward="3">👑</div>
+      </div>
+      <div class="result-actions">
+        <button class="btn btn-primary" id="btn-retry">↻ PLAY AGAIN</button>
+        <button class="btn btn-secondary" id="btn-leaderboard">LEADERBOARD</button>
+        <button class="btn btn-ghost" id="btn-menu">MENU</button>
+      </div>
+    </div>
+
+    <!-- ============ NICKNAME MODAL ============ -->
+    <div class="modal-overlay" id="modal-nickname">
+      <div class="modal fade-in">
+        <div class="modal-title">ENTER YOUR ALIAS</div>
+        <input class="modal-input" id="input-nickname" type="text" maxlength="20" placeholder="Your alias..." autocomplete="off" />
+        <div class="modal-error" id="nickname-error"></div>
+        <div class="modal-actions">
+          <button class="btn btn-primary btn-small" id="btn-nickname-ok">CONFIRM</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ ROOM MODAL ============ -->
+    <div class="modal-overlay" id="modal-room">
+      <div class="modal fade-in">
+        <div class="modal-title" id="room-modal-title">JOIN ROOM</div>
+        <input class="modal-input" id="input-room-code" type="text" maxlength="6" placeholder="ROOM CODE" autocomplete="off" style="text-transform:uppercase;letter-spacing:8px;font-size:28px;" />
+        <div class="modal-error" id="room-error"></div>
+        <div class="modal-actions">
+          <button class="btn btn-secondary btn-small" id="btn-room-join">JOIN</button>
+          <button class="btn btn-ghost btn-small" id="btn-room-cancel">CANCEL</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ ROOM DISPLAY MODAL ============ -->
+    <div class="modal-overlay" id="modal-room-display">
+      <div class="modal fade-in">
+        <div class="modal-title">YOUR ROOM</div>
+        <div class="room-code-display" id="room-display-code">------</div>
+        <div style="text-align:center;font-size:12px;color:var(--text-dim);">Share this code with friends</div>
+        <div class="room-player-list" id="room-player-list"></div>
+        <div class="modal-actions">
+          <button class="btn btn-danger btn-small" id="btn-room-leave">LEAVE ROOM</button>
+          <button class="btn btn-ghost btn-small" id="btn-room-close">CLOSE</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="connection-status">offline</div>
+  </div>
+
+</body>
+</html>
